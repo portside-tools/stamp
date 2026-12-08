@@ -536,7 +536,7 @@ import { create${pascal}Server } from './server.js';
 async function main(): Promise<void> {
   const [, , command] = process.argv;
   if (command === '--help' || command === '-h') {
-    console.log('${slug} - MCP server & CLI\\n\\nUsage:\\n  ${slug}        Start MCP server over stdio\\n  ${slug} mcp    Start MCP server over stdio');
+    process.stdout.write('${slug} - MCP server & CLI\\n\\nUsage:\\n  ${slug}        Start MCP server over stdio\\n  ${slug} mcp    Start MCP server over stdio\\n');
     return;
   }
 
