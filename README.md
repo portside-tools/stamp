@@ -92,9 +92,9 @@ npm link
 stamp doctor
 ```
 
-### 2. Register MCP Server
+### 2. Optional: Register MCP Server
 
-Add `"stamp"` to your MCP client config (`~/.gemini/config/mcp_config.json`, Claude Code, or Cursor):
+> **CLI-first by default:** Because repo bootstrapping and retrofits are infrequent, `stamp` is designed to run **CLI-first** (via `node .../stamp/dist/index.js` or `npx @saksia/stamp`) with its `SKILL.md` so it adds zero idle MCP processes or schema tokens. If you prefer calling `stamp` over MCP (or installed via `portside-tools` `--profile full`), add `"stamp"` to your MCP client config:
 
 ```json
 {
@@ -111,7 +111,7 @@ Add `"stamp"` to your MCP client config (`~/.gemini/config/mcp_config.json`, Cla
 
 ## Architecture
 
-1. **Stack Profile Detector** (`src/detect.ts`): Inspects `package.json` and repo files to detect `next`, `expo`, `supabase`, `prisma`, `typescript`, `mcp`, and `node` traits.
-2. **Module Catalog** (`src/modules.ts`): 6 self-contained **Stamp Modules** with stack-aware templates and install detectors.
+1. **Stack Profile Detector** (`src/detect.ts`): Inspects `package.json` and repo files to detect `next`, `expo`, `supabase`, `prisma`, `typescript`, `mcp`, `node`, and `src/` layout (`usesSrcDir`).
+2. **Module Catalog** (`src/modules.ts`): 8 self-contained **Stamp Modules** with stack-aware templates and install detectors.
 3. **Engine & Package Merge** (`src/engine.ts`): `listModules`, `inspectRepoHealth`, `inspectWorkspaceHealth`, non-destructive `applyModules`, opt-in `package.json` merge, and Markdown formatters.
 4. **CLI & MCP Server** (`src/cli.ts`, `src/server.ts`, `src/index.ts`, `skills/stamp/SKILL.md`): Exposes `list_modules`, `inspect_repo_health`, `inspect_workspace_health`, and `apply_modules` over stdio MCP and CLI.
