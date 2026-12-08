@@ -1,4 +1,8 @@
-# stamp â€” Modular, Non-Destructive Stack & Convention Stamper
+<p align="center">
+  <img src="assets/stamp-pixel.svg" alt="stamp" width="112" height="112" />
+</p>
+
+# stamp Ã¢â‚¬â€ Modular, Non-Destructive Stack & Convention Stamper
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.0-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D20-339933?style=flat&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -14,7 +18,7 @@ An agent-agnostic **CLI, MCP server, and Skill bundle** that inspects a reposito
 
 ## Why It Exists
 
-Framework CLIs (`create-next-app`, `create-expo-app`, `nest new`) only generate the bare frameworkâ€”leaving every project to hand-copy Anchor governance, PGlite RLS tests, Zod env validation, GitHub Actions CI, and `@supabase/ssr` helpers. Heavy generators (Yeoman, Plop, Nx) are overkill for solo/small-team polyrepos.
+Framework CLIs (`create-next-app`, `create-expo-app`, `nest new`) only generate the bare frameworkÃ¢â‚¬â€leaving every project to hand-copy Anchor governance, PGlite RLS tests, Zod env validation, GitHub Actions CI, and `@supabase/ssr` helpers. Heavy generators (Yeoman, Plop, Nx) are overkill for solo/small-team polyrepos.
 
 `stamp` keeps conventions **loose per project type**: run `stamp doctor` to see what fits a repo, preview with `--dry-run`, and stamp only the exact modules you want without clobbering existing files.
 
