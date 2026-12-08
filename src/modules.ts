@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { ModuleId, StackProfile, StampModuleSpec } from './types.js';
 
@@ -347,10 +347,11 @@ describe('RLS smoke suite', () => {
         existsSync(path.join(rootDir, 'src', 'lib', 'env.ts'))),
     render: (profile) => {
       const { envTs, envExample } = renderEnvZodModule(profile);
+      const envTsPath = profile.usesSrcDir ? 'src/lib/env.ts' : 'lib/env.ts';
       return {
         files: [
           { relativePath: '.env.example', content: envExample },
-          { relativePath: 'lib/env.ts', content: envTs },
+          { relativePath: envTsPath, content: envTs },
         ],
         pkg: {
           dependencies: {
@@ -381,16 +382,20 @@ describe('RLS smoke suite', () => {
   'supabase-ssr': {
     id: 'supabase-ssr',
     title: 'Next.js Supabase SSR Helpers',
-    description: 'Adds lib/supabase/{client,server,middleware}.ts using @supabase/ssr.',
+    description: 'Adds lib/supabase/{client,server,middleware}.ts (or src/lib/supabase/*) using @supabase/ssr.',
     appliesTo: (profile) => profile.traits.includes('next') && profile.traits.includes('supabase'),
     isInstalled: (rootDir) =>
       existsSync(path.join(rootDir, 'lib', 'supabase', 'server.ts')) ||
-      existsSync(path.join(rootDir, 'utils', 'supabase', 'server.ts')),
-    render: () => ({
-      files: [
-        {
-          relativePath: 'lib/supabase/client.ts',
-          content: `import { createBrowserClient } from '@supabase/ssr';
+      existsSync(path.join(rootDir, 'utils', 'supabase', 'server.ts')) ||
+      existsSync(path.join(rootDir, 'src', 'lib', 'supabase', 'server.ts')) ||
+      existsSync(path.join(rootDir, 'src', 'utils', 'supabase', 'server.ts')),
+    render: (profile) => {
+      const baseDir = profile.usesSrcDir ? 'src/lib/supabase' : 'lib/supabase';
+      return {
+        files: [
+          {
+            relativePath: `${baseDir}/client.ts`,
+            content: `import { createBrowserClient } from '@supabase/ssr';
 
 export function createClient() {
   return createBrowserClient(
@@ -399,10 +404,10 @@ export function createClient() {
   );
 }
 `,
-        },
-        {
-          relativePath: 'lib/supabase/server.ts',
-          content: `import { createServerClient } from '@supabase/ssr';
+          },
+          {
+            relativePath: `${baseDir}/server.ts`,
+            content: `import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 
 export async function createClient() {
@@ -429,10 +434,10 @@ export async function createClient() {
   );
 }
 `,
-        },
-        {
-          relativePath: 'lib/supabase/middleware.ts',
-          content: `import { createServerClient } from '@supabase/ssr';
+          },
+          {
+            relativePath: `${baseDir}/middleware.ts`,
+            content: `import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
 export async function updateSession(request: NextRequest) {
@@ -463,15 +468,16 @@ export async function updateSession(request: NextRequest) {
   return response;
 }
 `,
+          },
+        ],
+        pkg: {
+          dependencies: {
+            '@supabase/ssr': '^0.6.1',
+            '@supabase/supabase-js': '^2.49.0',
+          },
         },
-      ],
-      pkg: {
-        dependencies: {
-          '@supabase/ssr': '^0.6.1',
-          '@supabase/supabase-js': '^2.49.0',
-        },
-      },
-    }),
+      };
+    },
   },
 
   'mcp-tool': {
@@ -713,6 +719,78 @@ jobs:
         ],
       };
     },
+  },
+
+  envguard: {
+    id: 'envguard',
+    title: 'Envguard Zero-Leak Baseline',
+    description:
+      'Adds stack-adapted .env.example and .envguard.gitignore.snippet for zero-leak env hygiene with @saksia/envguard.',
+    appliesTo: (profile) => profile.traits.includes('node') && !profile.traits.includes('mcp'),
+    isInstalled: (rootDir) => {
+      if (!existsSync(path.join(rootDir, '.env.example'))) return false;
+      if (existsSync(path.join(rootDir, '.envguard.gitignore.snippet'))) return true;
+      const gitignorePath = path.join(rootDir, '.gitignore');
+      if (!existsSync(gitignorePath)) return false;
+      try {
+        const content = readFileSync(gitignorePath, 'utf8');
+        return content.includes('.env');
+      } catch {
+        return false;
+      }
+    },
+    render: (profile) => {
+      const { envExample } = renderEnvZodModule(profile);
+      return {
+        files: [
+          { relativePath: '.env.example', content: envExample },
+          {
+            relativePath: '.envguard.gitignore.snippet',
+            content: `# Add these lines to .gitignore to protect local secrets and @saksia/envguard profiles
+.env
+.env.local
+.env.*.local
+.env.*
+!.env.example
+.envguard.active
+`,
+          },
+        ],
+        notes: [
+          'Ensure .env, .env.local, .env.*.local, .env.*, and .envguard.active are listed in .gitignore (see .envguard.gitignore.snippet), then run "envguard check".',
+        ],
+      };
+    },
+  },
+
+  relay: {
+    id: 'relay',
+    title: 'Relay Session Handoff',
+    description:
+      'Initializes .relay/.gitignore and a starter .relay/HANDOFF.md for @saksia/relay session handoffs.',
+    appliesTo: () => true,
+    isInstalled: (rootDir) =>
+      existsSync(path.join(rootDir, '.relay', '.gitignore')) &&
+      (existsSync(path.join(rootDir, '.relay', 'HANDOFF.md')) ||
+        existsSync(path.join(rootDir, '.relay', 'state.json'))),
+    render: (profile) => ({
+      files: [
+        {
+          relativePath: '.relay/.gitignore',
+          content: '*\n',
+        },
+        {
+          relativePath: '.relay/HANDOFF.md',
+          content: `# Relay Handoff — ${profile.repoName}
+
+No session saved yet. Run \`relay save --summary "..."\` or call Relay's \`save_handoff\` MCP tool at the end of your first session.
+`,
+        },
+      ],
+      notes: [
+        'Call Relay get_handoff / save_handoff or run "relay save --summary ..." to track session handoffs with zero git noise.',
+      ],
+    }),
   },
 };
 

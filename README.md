@@ -26,16 +26,18 @@ Framework CLIs (`create-next-app`, `create-expo-app`, `nest new`) only generate 
 
 ## Core Design
 
-### 6 Composable Stamp Modules
+### 8 Composable Stamp Modules
 
 | Module | What It Stamps | Adapts To |
 |---|---|---|
 | `anchor` | `GLOSSARY.md`, `.anchor/invariants.md`, `docs/adr/0001-initial-architecture.md` | Repo name |
-| `pglite-rls` | `vitest.config.ts` (30s timeout) + `supabase/__tests__/rls.test.ts` wired to `@saksia/pgcheck` | Supabase / Prisma repos |
-| `env-zod` | `lib/env.ts` (Zod validator) + `.env.example` | `EXPO_PUBLIC_*` (Expo), `NEXT_PUBLIC_*` (Next.js), or Node |
-| `ci-node` | `.github/workflows/ci.yml` | Detected `package.json` scripts & package manager |
-| `supabase-ssr` | `lib/supabase/{client,server,middleware}.ts` (`@supabase/ssr`) | Next.js + Supabase repos |
-| `mcp-tool` | Full `@saksia/*` TypeScript MCP + CLI + `SKILL.md` + test scaffold | New `@saksia/*` tool repos |
+| `pglite-rls` | `vitest.config.ts` (30s timeout) + `supabase/__tests__/rls.test.ts` wired to `@saksia/pgcheck` | Supabase repos |
+| `env-zod` | `lib/env.ts` (or `src/lib/env.ts`) Zod validator + `.env.example` | `src/` layout + Expo / Next.js / Supabase / Node |
+| `ci-node` | `.github/workflows/ci.yml` | Detected `package.json` scripts & package manager (`corepack` for pnpm/yarn) |
+| `supabase-ssr` | `lib/supabase/` (or `src/lib/supabase/`) `{client,server,middleware}.ts` (`@supabase/ssr`) | `src/` layout + Next.js + Supabase repos |
+| `mcp-tool` | Full `@saksia/*` TypeScript MCP + CLI + `SKILL.md` + Anchor + CI + test scaffold | New `@saksia/*` tool repos |
+| `envguard` | Stack-adapted `.env.example` + `.envguard.gitignore.snippet` hygiene | Expo / Next.js / Supabase / Node |
+| `relay` | Gitignored `.relay/.gitignore` + starter `.relay/HANDOFF.md` | Any repo |
 
 ### Safety Guarantees
 - **Non-destructive by default**: skips existing files unless `--force` is passed.
@@ -50,7 +52,7 @@ Framework CLIs (`create-next-app`, `create-expo-app`, `nest new`) only generate 
 |---|---|---|
 | `list_modules` | To browse available **Stamp Modules** | Module IDs, titles, descriptions, and Markdown table |
 | `inspect_repo_health` | Before retrofitting a repo | Detected **Stack Profile**, installed modules, and tailored missing recommendations |
-| `inspect_workspace_health` | To audit a multi-repo workspace | **Repo Health** matrix across direct child repositories |
+| `inspect_workspace_health` | To audit a multi-repo or monorepo workspace | **Repo Health** matrix across direct child repos and monorepo `apps/*` / `packages/*` |
 | `apply_modules` | To preview (`dryRun: true`) or stamp modules | Per-file status (`created`/`skipped`/`overwritten`), **Package Merge** summary, and next-step notes |
 
 ---

@@ -98,5 +98,6 @@ export function detectStackProfile(rootDir = process.cwd()): StackProfile {
     packageManager: detectPackageManager(absRoot),
     scripts: Object.keys(pkg?.scripts ?? {}),
     hasPackageJson: pkg !== null,
+    usesSrcDir: existsSync(path.join(absRoot, 'src')),
   };
 }

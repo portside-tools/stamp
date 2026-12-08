@@ -53,6 +53,10 @@ function buildRecommendationReason(id: ModuleId, traits: string[]): string {
       return 'Detected Next.js + Supabase without @supabase/ssr server helpers.';
     case 'mcp-tool':
       return 'Directory has no package.json — can scaffold a new @saksia/* MCP tool.';
+    case 'envguard':
+      return 'Missing .env.example or .env gitignore hygiene baseline for @saksia/envguard.';
+    case 'relay':
+      return 'Missing .relay/ starter handoff directory for @saksia/relay session continuity.';
   }
 }
 
@@ -94,6 +98,7 @@ export function inspectRepoHealth(rootDir = process.cwd()): RepoHealthReport {
 }
 
 const IGNORED_WORKSPACE_DIRS = new Set(['node_modules', 'dist']);
+const MONOREPO_CONTAINER_DIRS = new Set(['apps', 'packages']);
 
 function isWorkspaceRepoDir(dirPath: string): boolean {
   return (
@@ -149,6 +154,27 @@ export function inspectWorkspaceHealth(workspaceDir = process.cwd()): WorkspaceH
 
     const childDir = path.join(resolvedDir, entry.name);
     try {
+      if (
+        MONOREPO_CONTAINER_DIRS.has(entry.name) &&
+        !existsSync(path.join(childDir, '.git'))
+      ) {
+        let foundSubPackages = false;
+        const subEntries = readdirSync(childDir, { withFileTypes: true });
+        for (const sub of subEntries) {
+          if (!sub.isDirectory()) continue;
+          if (sub.name.startsWith('.') || IGNORED_WORKSPACE_DIRS.has(sub.name)) continue;
+          const subDir = path.join(childDir, sub.name);
+          try {
+            if (!isWorkspaceRepoDir(subDir)) continue;
+            repos.push(inspectRepoHealth(subDir));
+            foundSubPackages = true;
+          } catch {
+            // Skip unreadable sub-package without aborting workspace scan
+          }
+        }
+        if (foundSubPackages) continue;
+      }
+
       if (!isWorkspaceRepoDir(childDir)) continue;
       repos.push(inspectRepoHealth(childDir));
     } catch {

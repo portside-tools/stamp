@@ -4,7 +4,9 @@ export type ModuleId =
   | 'env-zod'
   | 'ci-node'
   | 'supabase-ssr'
-  | 'mcp-tool';
+  | 'mcp-tool'
+  | 'envguard'
+  | 'relay';
 
 export type StackTrait =
   | 'next'
@@ -22,6 +24,7 @@ export interface StackProfile {
   packageManager: 'npm' | 'pnpm' | 'yarn';
   scripts: string[];
   hasPackageJson: boolean;
+  usesSrcDir: boolean;
 }
 
 export interface PlannedFile {

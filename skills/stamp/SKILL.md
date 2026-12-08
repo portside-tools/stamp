@@ -1,6 +1,6 @@
 ---
 name: stamp
-description: Inspect Repo Health and stamp composable, non-destructive convention modules (anchor, pglite-rls, env-zod, ci-node, supabase-ssr, mcp-tool) into new or existing repos.
+description: Inspect Repo Health and stamp composable, non-destructive convention modules (anchor, pglite-rls, env-zod, ci-node, supabase-ssr, mcp-tool, envguard, relay) into new or existing repos.
 ---
 
 # stamp Workflow
@@ -10,7 +10,7 @@ Use `stamp`'s MCP tools when bootstrapping a new repository or retrofitting miss
 ## 1. Diagnose First (`inspect_repo_health` or `inspect_workspace_health`)
 
 - Call `inspect_repo_health` to detect a single repository's **Stack Profile** (`next`, `expo`, `supabase`, `prisma`, `typescript`, `mcp`) and see which **Stamp Modules** are already installed vs. recommended.
-- Call `inspect_workspace_health` (or run `stamp doctor --workspace`) to scan all direct child repositories in a multi-repo workspace and get a single **Repo Health** matrix.
+- Call `inspect_workspace_health` (or run `stamp doctor --workspace`) to scan all direct child repositories (including monorepo `apps/*` and `packages/*`) and get a single **Repo Health** matrix.
 
 ## 2. Preview Before Writing (`apply_modules` with `dryRun: true`)
 

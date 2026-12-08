@@ -201,7 +201,7 @@ describe('Non-destructive applyModules & Package Merge', () => {
 });
 
 describe('Module catalog & CLI arg parsing', () => {
-  it('lists all 6 Stamp Modules and parses CLI flags', () => {
+  it('lists all 8 Stamp Modules and parses CLI flags', () => {
     expect(listModules().map((m) => m.id)).toEqual([
       'anchor',
       'pglite-rls',
@@ -209,6 +209,8 @@ describe('Module catalog & CLI arg parsing', () => {
       'ci-node',
       'supabase-ssr',
       'mcp-tool',
+      'envguard',
+      'relay',
     ]);
     expect(parseDoctorArgs(['--dir', './app', '--json'])).toEqual({
       rootDir: './app',
@@ -331,5 +333,57 @@ describe('Hardening regressions', () => {
     expect(existsSync(path.join(dir, 'GLOSSARY.md'))).toBe(true);
     expect(existsSync(path.join(dir, '.anchor', 'invariants.md'))).toBe(true);
     expect(existsSync(path.join(dir, '.github', 'workflows', 'ci.yml'))).toBe(true);
+  });
+});
+
+describe('v0.3 features: src/ layout, envguard/relay modules, monorepo scan', () => {
+  it('auto-detects src/ layout and stamps env-zod & supabase-ssr under src/lib/', () => {
+    const dir = makeTempRepo();
+    mkdirSync(path.join(dir, 'src'), { recursive: true });
+    writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({
+        name: 'src-next-app',
+        dependencies: { next: '16.0.0', '@supabase/ssr': '0.6.1' },
+      }),
+    );
+
+    expect(detectStackProfile(dir).usesSrcDir).toBe(true);
+    applyModules({ rootDir: dir, modules: ['env-zod', 'supabase-ssr'] });
+    expect(existsSync(path.join(dir, 'src', 'lib', 'env.ts'))).toBe(true);
+    expect(existsSync(path.join(dir, 'src', 'lib', 'supabase', 'server.ts'))).toBe(true);
+    expect(inspectRepoHealth(dir).installed).toEqual(
+      expect.arrayContaining(['env-zod', 'supabase-ssr']),
+    );
+  });
+
+  it('stamps envguard and relay modules cleanly', () => {
+    const dir = makeTempRepo();
+    writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'demo-app' }));
+
+    applyModules({ rootDir: dir, modules: ['envguard', 'relay'] });
+    expect(existsSync(path.join(dir, '.env.example'))).toBe(true);
+    expect(existsSync(path.join(dir, '.relay', '.gitignore'))).toBe(true);
+    expect(existsSync(path.join(dir, '.relay', 'HANDOFF.md'))).toBe(true);
+    expect(inspectRepoHealth(dir).installed).toEqual(expect.arrayContaining(['envguard', 'relay']));
+  });
+
+  it('scans monorepo apps/* and packages/* in inspectWorkspaceHealth', () => {
+    const ws = makeTempRepo();
+    const webApp = path.join(ws, 'apps', 'web');
+    const uiPkg = path.join(ws, 'packages', 'ui');
+    mkdirSync(webApp, { recursive: true });
+    mkdirSync(uiPkg, { recursive: true });
+    writeFileSync(
+      path.join(webApp, 'package.json'),
+      JSON.stringify({ name: 'web', dependencies: { next: '16.0.0' } }),
+    );
+    writeFileSync(
+      path.join(uiPkg, 'package.json'),
+      JSON.stringify({ name: 'ui', devDependencies: { typescript: '7.0.0' } }),
+    );
+
+    const report = inspectWorkspaceHealth(ws);
+    expect(report.repos.map((r) => r.repoName)).toEqual(['ui', 'web']);
   });
 });
