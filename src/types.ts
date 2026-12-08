@@ -66,6 +66,12 @@ export interface RepoHealthReport {
   optional: ModuleId[];
 }
 
+export interface WorkspaceHealthReport {
+  workspaceDir: string;
+  totalRepos: number;
+  repos: RepoHealthReport[];
+}
+
 export interface FileApplyAction {
   relativePath: string;
   status: 'created' | 'overwritten' | 'skipped' | 'would-create' | 'would-overwrite';

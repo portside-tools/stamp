@@ -3,6 +3,7 @@ import type { ModuleId } from './types.js';
 
 export interface ParsedDoctorArgs {
   rootDir?: string;
+  workspace: boolean;
   json: boolean;
 }
 
@@ -25,12 +26,14 @@ function takeValue(args: string[], index: number, flag: string): string {
 }
 
 export function parseDoctorArgs(args: string[]): ParsedDoctorArgs {
-  const parsed: ParsedDoctorArgs = { json: false };
+  const parsed: ParsedDoctorArgs = { workspace: false, json: false };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--dir' || arg === '--root') {
       parsed.rootDir = takeValue(args, i, arg);
       i++;
+    } else if (arg === '--workspace') {
+      parsed.workspace = true;
     } else if (arg === '--json') {
       parsed.json = true;
     } else {

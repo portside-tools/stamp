@@ -50,6 +50,7 @@ Framework CLIs (`create-next-app`, `create-expo-app`, `nest new`) only generate 
 |---|---|---|
 | `list_modules` | To browse available **Stamp Modules** | Module IDs, titles, descriptions, and Markdown table |
 | `inspect_repo_health` | Before retrofitting a repo | Detected **Stack Profile**, installed modules, and tailored missing recommendations |
+| `inspect_workspace_health` | To audit a multi-repo workspace | **Repo Health** matrix across direct child repositories |
 | `apply_modules` | To preview (`dryRun: true`) or stamp modules | Per-file status (`created`/`skipped`/`overwritten`), **Package Merge** summary, and next-step notes |
 
 ---
@@ -62,6 +63,9 @@ stamp list [--json]
 
 # Diagnose a repo's Stack Profile and missing modules
 stamp doctor [--dir <path>] [--json]
+
+# Scan all child repositories in a workspace and print a Repo Health Matrix
+stamp doctor --workspace [--dir <path>] [--json]
 
 # Preview or stamp one or more modules
 stamp add anchor pglite-rls env-zod [--dir <path>] [--dry-run] [--force] [--apply-pkg] [--json]
@@ -107,5 +111,5 @@ Add `"stamp"` to your MCP client config (`~/.gemini/config/mcp_config.json`, Cla
 
 1. **Stack Profile Detector** (`src/detect.ts`): Inspects `package.json` and repo files to detect `next`, `expo`, `supabase`, `prisma`, `typescript`, `mcp`, and `node` traits.
 2. **Module Catalog** (`src/modules.ts`): 6 self-contained **Stamp Modules** with stack-aware templates and install detectors.
-3. **Engine & Package Merge** (`src/engine.ts`): `listModules`, `inspectRepoHealth`, non-destructive `applyModules`, opt-in `package.json` merge, and Markdown formatters.
-4. **CLI & MCP Server** (`src/cli.ts`, `src/server.ts`, `src/index.ts`, `skills/stamp/SKILL.md`): Exposes `list_modules`, `inspect_repo_health`, and `apply_modules` over stdio MCP and CLI.
+3. **Engine & Package Merge** (`src/engine.ts`): `listModules`, `inspectRepoHealth`, `inspectWorkspaceHealth`, non-destructive `applyModules`, opt-in `package.json` merge, and Markdown formatters.
+4. **CLI & MCP Server** (`src/cli.ts`, `src/server.ts`, `src/index.ts`, `skills/stamp/SKILL.md`): Exposes `list_modules`, `inspect_repo_health`, `inspect_workspace_health`, and `apply_modules` over stdio MCP and CLI.

@@ -7,9 +7,10 @@ description: Inspect Repo Health and stamp composable, non-destructive conventio
 
 Use `stamp`'s MCP tools when bootstrapping a new repository or retrofitting missing conventions into an existing one.
 
-## 1. Diagnose First (`inspect_repo_health`)
+## 1. Diagnose First (`inspect_repo_health` or `inspect_workspace_health`)
 
-- Call `inspect_repo_health` to detect the repository's **Stack Profile** (`next`, `expo`, `supabase`, `prisma`, `typescript`, `mcp`) and see which **Stamp Modules** are already installed vs. recommended.
+- Call `inspect_repo_health` to detect a single repository's **Stack Profile** (`next`, `expo`, `supabase`, `prisma`, `typescript`, `mcp`) and see which **Stamp Modules** are already installed vs. recommended.
+- Call `inspect_workspace_health` (or run `stamp doctor --workspace`) to scan all direct child repositories in a multi-repo workspace and get a single **Repo Health** matrix.
 
 ## 2. Preview Before Writing (`apply_modules` with `dryRun: true`)
 

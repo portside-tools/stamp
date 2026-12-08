@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { detectStackProfile } from './detect.js';
 import { ALL_MODULE_IDS, STAMP_MODULES } from './modules.js';
@@ -11,6 +11,7 @@ import type {
   PackageMergeSummary,
   PackageSuggestion,
   RepoHealthReport,
+  WorkspaceHealthReport,
 } from './types.js';
 
 export * from './types.js';
@@ -80,6 +81,44 @@ export function inspectRepoHealth(rootDir = process.cwd()): RepoHealthReport {
     installed,
     recommended,
     optional,
+  };
+}
+
+const IGNORED_WORKSPACE_DIRS = new Set(['node_modules', 'dist']);
+
+function isWorkspaceRepoDir(dirPath: string): boolean {
+  return (
+    existsSync(path.join(dirPath, 'package.json')) ||
+    existsSync(path.join(dirPath, '.git')) ||
+    existsSync(path.join(dirPath, 'supabase'))
+  );
+}
+
+/**
+ * Scans direct child directories of a workspace and returns Repo Health
+ * for each detected repository, sorted by repository name.
+ */
+export function inspectWorkspaceHealth(workspaceDir = process.cwd()): WorkspaceHealthReport {
+  const resolvedDir = path.resolve(workspaceDir);
+  const entries = readdirSync(resolvedDir, { withFileTypes: true });
+  const repos: RepoHealthReport[] = [];
+
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    if (entry.name.startsWith('.') || IGNORED_WORKSPACE_DIRS.has(entry.name)) continue;
+
+    const childDir = path.join(resolvedDir, entry.name);
+    if (!isWorkspaceRepoDir(childDir)) continue;
+
+    repos.push(inspectRepoHealth(childDir));
+  }
+
+  repos.sort((a, b) => a.repoName.localeCompare(b.repoName));
+
+  return {
+    workspaceDir: resolvedDir,
+    totalRepos: repos.length,
+    repos,
   };
 }
 
@@ -268,6 +307,37 @@ export function formatHealthMarkdown(report: RepoHealthReport): string {
   } else {
     lines.push('');
     lines.push('All applicable Stamp Modules are already installed.');
+  }
+
+  return lines.join('\n');
+}
+
+export function formatWorkspaceHealthMarkdown(report: WorkspaceHealthReport): string {
+  const label = path.basename(report.workspaceDir) || report.workspaceDir;
+  const repoCountLabel = `${report.totalRepos} ${report.totalRepos === 1 ? 'repo' : 'repos'}`;
+  const lines: string[] = [
+    `## Workspace Repo Health — \`${label}\` (${repoCountLabel})`,
+    '',
+  ];
+
+  if (report.repos.length === 0) {
+    lines.push('_No repositories detected in workspace._');
+    return lines.join('\n');
+  }
+
+  lines.push('| Repo | Stack Profile | Installed | Recommended Missing |');
+  lines.push('| --- | --- | --- | --- |');
+
+  for (const repo of report.repos) {
+    const traits =
+      repo.traits.length > 0 ? repo.traits.map((t) => `\`${t}\``).join(', ') : '_none_';
+    const installed =
+      repo.installed.length > 0 ? repo.installed.map((m) => `\`${m}\``).join(', ') : '_none_';
+    const recommended =
+      repo.recommended.length > 0
+        ? repo.recommended.map((r) => `\`${r.id}\``).join(', ')
+        : '_none_';
+    lines.push(`| \`${repo.repoName}\` | ${traits} | ${installed} | ${recommended} |`);
   }
 
   return lines.join('\n');

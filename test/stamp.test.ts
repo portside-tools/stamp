@@ -6,7 +6,9 @@ import { parseAddArgs, parseDoctorArgs } from '../src/cli.js';
 import {
   applyModules,
   detectStackProfile,
+  formatWorkspaceHealthMarkdown,
   inspectRepoHealth,
+  inspectWorkspaceHealth,
   listModules,
 } from '../src/engine.js';
 
@@ -68,6 +70,61 @@ describe('Stack Profile & Repo Health', () => {
     const envTs = readFileSync(path.join(dir, 'lib', 'env.ts'), 'utf8');
     expect(envTs).toContain('EXPO_PUBLIC_SUPABASE_URL');
     expect(envTs).not.toContain('NEXT_PUBLIC_SUPABASE_URL');
+  });
+
+  it('inspects workspace child repos, ignores non-repos, and formats a Repo Health Matrix', () => {
+    const workspaceDir = makeTempRepo();
+
+    // Child 1: Next.js + Supabase app with anchor already installed
+    const webDir = path.join(workspaceDir, 'alpha-web');
+    mkdirSync(path.join(webDir, 'supabase'), { recursive: true });
+    writeFileSync(
+      path.join(webDir, 'package.json'),
+      JSON.stringify({
+        name: 'alpha-web',
+        dependencies: { next: '16.0.0', '@supabase/ssr': '0.6.0' },
+      }),
+    );
+    applyModules({ rootDir: webDir, modules: ['anchor'] });
+
+    // Child 2: Expo app
+    const mobileDir = path.join(workspaceDir, 'beta-mobile');
+    mkdirSync(mobileDir, { recursive: true });
+    writeFileSync(
+      path.join(mobileDir, 'package.json'),
+      JSON.stringify({
+        name: 'beta-mobile',
+        dependencies: { expo: '58.0.0' },
+      }),
+    );
+
+    // Ignored: plain non-repo folder (no package.json, .git, or supabase/)
+    const notesDir = path.join(workspaceDir, 'scratch-notes');
+    mkdirSync(notesDir, { recursive: true });
+    writeFileSync(path.join(notesDir, 'todo.txt'), 'hello\n');
+
+    // Ignored: hidden folder & node_modules & dist
+    for (const ignored of ['.hidden-repo', 'node_modules', 'dist']) {
+      const ignoredDir = path.join(workspaceDir, ignored);
+      mkdirSync(ignoredDir, { recursive: true });
+      writeFileSync(path.join(ignoredDir, 'package.json'), JSON.stringify({ name: ignored }));
+    }
+
+    const report = inspectWorkspaceHealth(workspaceDir);
+    expect(report.workspaceDir).toBe(path.resolve(workspaceDir));
+    expect(report.totalRepos).toBe(2);
+    expect(report.repos.map((r) => r.repoName)).toEqual(['alpha-web', 'beta-mobile']);
+    expect(report.repos[0]!.installed).toContain('anchor');
+    expect(report.repos[0]!.traits).toEqual(expect.arrayContaining(['next', 'supabase']));
+    expect(report.repos[1]!.traits).toEqual(expect.arrayContaining(['expo']));
+
+    const md = formatWorkspaceHealthMarkdown(report);
+    expect(md).toContain('| Repo | Stack Profile | Installed | Recommended Missing |');
+    expect(md).toContain('| `alpha-web` |');
+    expect(md).toContain('| `beta-mobile` |');
+    expect(md).not.toContain('scratch-notes');
+    expect(md).not.toContain('.hidden-repo');
+    expect(md).not.toContain('node_modules');
   });
 });
 
@@ -155,6 +212,12 @@ describe('Module catalog & CLI arg parsing', () => {
     ]);
     expect(parseDoctorArgs(['--dir', './app', '--json'])).toEqual({
       rootDir: './app',
+      workspace: false,
+      json: true,
+    });
+    expect(parseDoctorArgs(['--dir', './ws', '--workspace', '--json'])).toEqual({
+      rootDir: './ws',
+      workspace: true,
       json: true,
     });
     expect(

@@ -6,7 +6,9 @@ import {
   formatApplyMarkdown,
   formatHealthMarkdown,
   formatModulesMarkdown,
+  formatWorkspaceHealthMarkdown,
   inspectRepoHealth,
+  inspectWorkspaceHealth,
   listModules,
 } from './engine.js';
 import { createStampServer } from './server.js';
@@ -17,7 +19,8 @@ Usage:
   stamp                                 Start the MCP server over stdio
   stamp mcp                             Start the MCP server over stdio
   stamp list [--json]                   List available Stamp Modules
-  stamp doctor [--dir <path>] [--json]  Inspect Repo Health and recommend missing modules
+  stamp doctor [--dir <path>] [--workspace] [--json]
+                                        Inspect Repo Health (or scan a workspace) and recommend missing modules
   stamp add <module...> [--dir <path>] [--name <slug>] [--dry-run] [--force] [--apply-pkg] [--json]
                                         Stamp one or more modules into a new or existing repo`;
 
@@ -42,6 +45,13 @@ async function main(): Promise<void> {
       return;
     }
     const parsed = parseDoctorArgs(args);
+    if (parsed.workspace) {
+      const report = inspectWorkspaceHealth(parsed.rootDir ?? defaultRoot);
+      console.log(
+        parsed.json ? JSON.stringify(report, null, 2) : formatWorkspaceHealthMarkdown(report),
+      );
+      return;
+    }
     const report = inspectRepoHealth(parsed.rootDir ?? defaultRoot);
     console.log(parsed.json ? JSON.stringify(report, null, 2) : formatHealthMarkdown(report));
     return;

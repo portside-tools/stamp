@@ -6,7 +6,9 @@ import {
   formatApplyMarkdown,
   formatHealthMarkdown,
   formatModulesMarkdown,
+  formatWorkspaceHealthMarkdown,
   inspectRepoHealth,
+  inspectWorkspaceHealth,
   listModules,
 } from './engine.js';
 
@@ -87,6 +89,44 @@ export function createStampServer(defaultRoot = process.cwd()): McpServer {
               type: 'text',
               text: JSON.stringify(
                 { ...report, markdown: formatHealthMarkdown(report) },
+                null,
+                2,
+              ),
+            },
+          ],
+        };
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    'inspect_workspace_health',
+    {
+      title: 'Inspect Workspace Health',
+      description:
+        'Scan direct child repositories in a workspace directory and return a Repo Health Matrix showing each repository Stack Profile, installed Stamp Modules, and recommended missing modules.',
+      inputSchema: {
+        workspaceDir: z
+          .string()
+          .optional()
+          .describe(
+            'Workspace directory containing child repositories (defaults to current working directory).',
+          ),
+      },
+    },
+    async ({ workspaceDir }) => {
+      try {
+        const dir = workspaceDir ?? defaultRoot;
+        assertRootExists(dir);
+        const report = inspectWorkspaceHealth(dir);
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(
+                { ...report, markdown: formatWorkspaceHealthMarkdown(report) },
                 null,
                 2,
               ),
