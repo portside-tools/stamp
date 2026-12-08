@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { detectStackProfile } from './detect.js';
 import { ALL_MODULE_IDS, STAMP_MODULES } from './modules.js';
@@ -94,13 +103,44 @@ function isWorkspaceRepoDir(dirPath: string): boolean {
   );
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function writeFileAtomic(targetPath: string, content: string): void {
+  const tmpPath = `${targetPath}.stamp.tmp.${process.pid}.${randomBytes(6).toString('hex')}`;
+  try {
+    writeFileSync(tmpPath, content, 'utf8');
+    renameSync(tmpPath, targetPath);
+  } catch (err) {
+    if (existsSync(tmpPath)) {
+      try {
+        unlinkSync(tmpPath);
+      } catch {
+        // Best-effort cleanup
+      }
+    }
+    throw err;
+  }
+}
+
 /**
  * Scans direct child directories of a workspace and returns Repo Health
  * for each detected repository, sorted by repository name.
  */
 export function inspectWorkspaceHealth(workspaceDir = process.cwd()): WorkspaceHealthReport {
   const resolvedDir = path.resolve(workspaceDir);
-  const entries = readdirSync(resolvedDir, { withFileTypes: true });
+  let entries;
+  try {
+    entries = readdirSync(resolvedDir, { withFileTypes: true });
+  } catch {
+    return {
+      workspaceDir: resolvedDir,
+      totalRepos: 0,
+      repos: [],
+    };
+  }
+
   const repos: RepoHealthReport[] = [];
 
   for (const entry of entries) {
@@ -108,9 +148,12 @@ export function inspectWorkspaceHealth(workspaceDir = process.cwd()): WorkspaceH
     if (entry.name.startsWith('.') || IGNORED_WORKSPACE_DIRS.has(entry.name)) continue;
 
     const childDir = path.join(resolvedDir, entry.name);
-    if (!isWorkspaceRepoDir(childDir)) continue;
-
-    repos.push(inspectRepoHealth(childDir));
+    try {
+      if (!isWorkspaceRepoDir(childDir)) continue;
+      repos.push(inspectRepoHealth(childDir));
+    } catch {
+      // Skip unreadable or broken child directories without aborting workspace scan
+    }
   }
 
   repos.sort((a, b) => a.repoName.localeCompare(b.repoName));
@@ -155,16 +198,27 @@ function handlePackageMerge(
     return empty;
   }
 
-  let pkg: Record<string, unknown>;
+  let pkgRaw: unknown;
   try {
-    pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as Record<string, unknown>;
+    pkgRaw = JSON.parse(readFileSync(pkgPath, 'utf8'));
   } catch {
     return empty;
   }
 
-  const existingScripts = (pkg.scripts as Record<string, string> | undefined) ?? {};
-  const existingDeps = (pkg.dependencies as Record<string, string> | undefined) ?? {};
-  const existingDevDeps = (pkg.devDependencies as Record<string, string> | undefined) ?? {};
+  if (!isPlainObject(pkgRaw)) {
+    return empty;
+  }
+  const pkg = pkgRaw;
+
+  const existingScripts: Record<string, string> = isPlainObject(pkg.scripts)
+    ? (pkg.scripts as Record<string, string>)
+    : {};
+  const existingDeps: Record<string, string> = isPlainObject(pkg.dependencies)
+    ? (pkg.dependencies as Record<string, string>)
+    : {};
+  const existingDevDeps: Record<string, string> = isPlainObject(pkg.devDependencies)
+    ? (pkg.devDependencies as Record<string, string>)
+    : {};
 
   const addedScripts: string[] = [];
   const addedDependencies: string[] = [];
@@ -177,7 +231,7 @@ function handlePackageMerge(
     }
   }
   for (const [k, v] of Object.entries(suggested.dependencies ?? {})) {
-    if (!(k in existingDeps)) {
+    if (!(k in existingDeps) && !(k in existingDevDeps)) {
       addedDependencies.push(k);
       if (applyPkg && !dryRun) existingDeps[k] = v;
     }
@@ -196,7 +250,7 @@ function handlePackageMerge(
     if (addedScripts.length > 0) pkg.scripts = existingScripts;
     if (addedDependencies.length > 0) pkg.dependencies = existingDeps;
     if (addedDevDependencies.length > 0) pkg.devDependencies = existingDevDeps;
-    writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
+    writeFileAtomic(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
   }
 
   return {
@@ -242,7 +296,12 @@ export function applyModules(options: ApplyModulesOptions): ApplyModulesResult {
       if (seenPaths.has(file.relativePath)) continue;
       seenPaths.add(file.relativePath);
 
-      const absPath = path.join(rootDir, file.relativePath);
+      const absPath = path.resolve(rootDir, file.relativePath);
+      const relCheck = path.relative(rootDir, absPath);
+      if (relCheck.startsWith('..') || path.isAbsolute(relCheck)) {
+        throw new Error(`Refusing to write outside repository root: ${file.relativePath}`);
+      }
+
       const exists = existsSync(absPath);
 
       if (exists && !force) {
@@ -259,7 +318,7 @@ export function applyModules(options: ApplyModulesOptions): ApplyModulesResult {
       }
 
       mkdirSync(path.dirname(absPath), { recursive: true });
-      writeFileSync(absPath, file.content, 'utf8');
+      writeFileAtomic(absPath, file.content);
       actions.push({
         relativePath: file.relativePath,
         status: exists ? 'overwritten' : 'created',

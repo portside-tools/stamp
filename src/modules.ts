@@ -57,6 +57,11 @@ function renderCiWorkflow(profile: StackProfile): string {
     );
   }
 
+  const corepackStep =
+    profile.packageManager === 'pnpm' || profile.packageManager === 'yarn'
+      ? `      - run: corepack enable\n`
+      : '';
+
   return `name: CI
 
 on:
@@ -64,6 +69,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   verify:
@@ -73,7 +81,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: ${installCmd}
+${corepackStep}      - run: ${installCmd}
 ${steps.join('\n')}
 `;
 }
@@ -82,13 +90,16 @@ function renderEnvZodModule(profile: StackProfile): {
   envTs: string;
   envExample: string;
 } {
+  const hasSupabase = profile.traits.includes('supabase');
+
   if (profile.traits.includes('expo')) {
-    return {
-      envExample: `# Public client configuration only — never place service_role or secret keys here.
+    if (hasSupabase) {
+      return {
+        envExample: `# Public client configuration only — never place service_role or secret keys here.
 EXPO_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
 EXPO_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
 `,
-      envTs: `import { z } from 'zod';
+        envTs: `import { z } from 'zod';
 
 const PublicEnvSchema = z.object({
   EXPO_PUBLIC_SUPABASE_URL: z.string().url(),
@@ -104,16 +115,38 @@ export function getPublicEnv(raw: Record<string, string | undefined> = process.e
   });
 }
 `,
+      };
+    }
+
+    return {
+      envExample: `# Public client configuration only — never place secret keys in EXPO_PUBLIC_*.
+EXPO_PUBLIC_API_URL=https://api.example.com
+`,
+      envTs: `import { z } from 'zod';
+
+const PublicEnvSchema = z.object({
+  EXPO_PUBLIC_API_URL: z.string().url(),
+});
+
+export type PublicEnv = z.infer<typeof PublicEnvSchema>;
+
+export function getPublicEnv(raw: Record<string, string | undefined> = process.env): PublicEnv {
+  return PublicEnvSchema.parse({
+    EXPO_PUBLIC_API_URL: raw.EXPO_PUBLIC_API_URL,
+  });
+}
+`,
     };
   }
 
   if (profile.traits.includes('next')) {
-    return {
-      envExample: `# Public Next.js client configuration (never put secret keys in NEXT_PUBLIC_*).
+    if (hasSupabase) {
+      return {
+        envExample: `# Public Next.js client configuration (never put secret keys in NEXT_PUBLIC_*).
 NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
 `,
-      envTs: `import { z } from 'zod';
+        envTs: `import { z } from 'zod';
 
 const PublicEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
@@ -126,6 +159,30 @@ export function getPublicEnv(raw: Record<string, string | undefined> = process.e
   return PublicEnvSchema.parse({
     NEXT_PUBLIC_SUPABASE_URL: raw.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: raw.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  });
+}
+`,
+      };
+    }
+
+    return {
+      envExample: `# Public Next.js client configuration (never put secret keys in NEXT_PUBLIC_*).
+NODE_ENV=development
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+`,
+      envTs: `import { z } from 'zod';
+
+const PublicEnvSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  NEXT_PUBLIC_APP_URL: z.string().url(),
+});
+
+export type PublicEnv = z.infer<typeof PublicEnvSchema>;
+
+export function getPublicEnv(raw: Record<string, string | undefined> = process.env): PublicEnv {
+  return PublicEnvSchema.parse({
+    NODE_ENV: raw.NODE_ENV,
+    NEXT_PUBLIC_APP_URL: raw.NEXT_PUBLIC_APP_URL,
   });
 }
 `,
@@ -204,8 +261,7 @@ Record key hard-to-reverse architectural choices here so AI coding sessions stay
     id: 'pglite-rls',
     title: 'PGlite RLS Test Harness',
     description: 'Adds vitest.config.ts (30s timeout) and starter supabase/__tests__/rls.test.ts using @saksia/pgcheck.',
-    appliesTo: (profile) =>
-      profile.traits.includes('supabase') || profile.traits.includes('prisma'),
+    appliesTo: (profile) => profile.traits.includes('supabase'),
     isInstalled: (rootDir) =>
       existsSync(path.join(rootDir, 'supabase', '__tests__', 'rls.test.ts')) ||
       existsSync(path.join(rootDir, 'supabase', '__tests__', 'rls-harness.ts')),
@@ -360,8 +416,12 @@ export async function createClient() {
           return cookieStore.getAll();
         },
         setAll(cookiesToSet) {
-          for (const { name, value, options } of cookiesToSet) {
-            cookieStore.set(name, value, options);
+          try {
+            for (const { name, value, options } of cookiesToSet) {
+              cookieStore.set(name, value, options);
+            }
+          } catch {
+            // Called from a Server Component; safe to ignore when middleware refreshes sessions.
           }
         },
       },
@@ -579,6 +639,72 @@ describe('${slug}', () => {
     expect(create${pascal}Server()).toBeDefined();
   });
 });
+`,
+          },
+          {
+            relativePath: 'README.md',
+            content: `# @saksia/${slug}
+
+\`${slug}\` CLI, MCP server, and Agent Skill.
+
+## Usage
+
+\`\`\`bash
+npm install
+npm run typecheck
+npm run build
+npm test
+\`\`\`
+`,
+          },
+          {
+            relativePath: 'GLOSSARY.md',
+            content: `# ${slug}
+
+Canonical domain terms and synonyms to avoid in **${slug}**.
+
+## Language
+
+**${pascal}Tool**:
+Primary MCP tool exposed by \`@saksia/${slug}\`.
+_Avoid_: Helper script, raw wrapper
+`,
+          },
+          {
+            relativePath: '.anchor/invariants.md',
+            content: `# Invariants
+
+## Keep stdout clean in MCP server and core modules
+- **paths**: \`src/server.ts\`
+- **forbid**: \`/console\\.log\\(/\`
+- **reason**: MCP stdio transport uses stdout for JSON-RPC frames; never write console.log from core or server modules.
+`,
+          },
+          {
+            relativePath: '.github/workflows/ci.yml',
+            content: `name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
 `,
           },
         ],

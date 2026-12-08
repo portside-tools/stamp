@@ -232,3 +232,104 @@ describe('Module catalog & CLI arg parsing', () => {
     });
   });
 });
+
+describe('Hardening regressions', () => {
+  it('adds corepack enable before pnpm install in ci-node workflow', () => {
+    const dir = makeTempRepo();
+    writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'pnpm-app', scripts: { build: 'tsc', test: 'vitest run' } }),
+    );
+    writeFileSync(path.join(dir, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n');
+
+    applyModules({ rootDir: dir, modules: ['ci-node'] });
+    const ci = readFileSync(path.join(dir, '.github', 'workflows', 'ci.yml'), 'utf8');
+    expect(ci).toContain('corepack enable');
+    expect(ci).toContain('pnpm install --frozen-lockfile');
+    expect(ci.indexOf('corepack enable')).toBeLessThan(ci.indexOf('pnpm install --frozen-lockfile'));
+  });
+
+  it('wraps cookieStore.set in try/catch inside supabase-ssr server helper', () => {
+    const dir = makeTempRepo();
+    writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'web', dependencies: { next: '16.0.0', '@supabase/ssr': '0.6.1' } }),
+    );
+
+    applyModules({ rootDir: dir, modules: ['supabase-ssr'] });
+    const serverTs = readFileSync(path.join(dir, 'lib', 'supabase', 'server.ts'), 'utf8');
+    expect(serverTs).toContain('try {');
+    expect(serverTs).toContain('cookieStore.set(name, value, options);');
+    expect(serverTs).toContain('} catch {');
+  });
+
+  it('emits generic Next.js env vars for non-Supabase Next.js apps in env-zod', () => {
+    const dir = makeTempRepo();
+    writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'plain-next', dependencies: { next: '16.0.0' } }),
+    );
+
+    applyModules({ rootDir: dir, modules: ['env-zod'] });
+    const envTs = readFileSync(path.join(dir, 'lib', 'env.ts'), 'utf8');
+    const envExample = readFileSync(path.join(dir, '.env.example'), 'utf8');
+    expect(envTs).toContain('NEXT_PUBLIC_APP_URL');
+    expect(envTs).not.toContain('NEXT_PUBLIC_SUPABASE_URL');
+    expect(envExample).toContain('NEXT_PUBLIC_APP_URL=');
+    expect(envExample).not.toContain('NEXT_PUBLIC_SUPABASE_URL');
+  });
+
+  it('does not misidentify Heroku app.json as Expo while recognizing Expo app.json', () => {
+    const herokuDir = makeTempRepo();
+    writeFileSync(path.join(herokuDir, 'package.json'), JSON.stringify({ name: 'heroku-api' }));
+    writeFileSync(
+      path.join(herokuDir, 'app.json'),
+      JSON.stringify({ name: 'heroku-api', buildpacks: [{ url: 'heroku/nodejs' }] }),
+    );
+    expect(detectStackProfile(herokuDir).traits).not.toContain('expo');
+
+    const expoDir = makeTempRepo();
+    writeFileSync(path.join(expoDir, 'package.json'), JSON.stringify({ name: 'mobile' }));
+    writeFileSync(
+      path.join(expoDir, 'app.json'),
+      JSON.stringify({ expo: { name: 'mobile', slug: 'mobile' } }),
+    );
+    expect(detectStackProfile(expoDir).traits).toContain('expo');
+  });
+
+  it('dedupes dependencies across dependencies and devDependencies during Package Merge', () => {
+    const dir = makeTempRepo();
+    writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({
+        name: 'dedupe-demo',
+        dependencies: { '@saksia/pgcheck': '^0.1.0' },
+        devDependencies: { zod: '^4.6.7' },
+      }),
+    );
+
+    const res = applyModules({
+      rootDir: dir,
+      modules: ['env-zod', 'pglite-rls'],
+      applyPkg: true,
+    });
+    expect(res.packageMerge.addedDependencies).not.toContain('zod');
+    expect(res.packageMerge.addedDevDependencies).not.toContain('@saksia/pgcheck');
+
+    const pkg = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    expect(pkg.dependencies.zod).toBeUndefined();
+    expect(pkg.devDependencies['@saksia/pgcheck']).toBeUndefined();
+  });
+
+  it('generates README.md, GLOSSARY.md, .anchor/invariants.md, and CI in mcp-tool', () => {
+    const dir = makeTempRepo();
+    applyModules({ rootDir: dir, modules: ['mcp-tool'], name: 'audit-tool' });
+    expect(existsSync(path.join(dir, 'README.md'))).toBe(true);
+    expect(existsSync(path.join(dir, 'GLOSSARY.md'))).toBe(true);
+    expect(existsSync(path.join(dir, '.anchor', 'invariants.md'))).toBe(true);
+    expect(existsSync(path.join(dir, '.github', 'workflows', 'ci.yml'))).toBe(true);
+  });
+});

@@ -1,7 +1,8 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
+  ALL_MODULE_IDS,
   applyModules,
   formatApplyMarkdown,
   formatHealthMarkdown,
@@ -10,16 +11,23 @@ import {
   inspectRepoHealth,
   inspectWorkspaceHealth,
   listModules,
+  type ModuleId,
 } from './engine.js';
 
-const ModuleIdSchema = z.enum([
-  'anchor',
-  'pglite-rls',
-  'env-zod',
-  'ci-node',
-  'supabase-ssr',
-  'mcp-tool',
-]);
+function readPackageVersion(): string {
+  try {
+    const pkg = JSON.parse(
+      readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+    ) as { version?: string };
+    return typeof pkg.version === 'string' && pkg.version.length > 0 ? pkg.version : '0.1.0';
+  } catch {
+    return '0.1.0';
+  }
+}
+
+const PKG_VERSION = readPackageVersion();
+
+const ModuleIdSchema = z.enum(ALL_MODULE_IDS as [ModuleId, ...ModuleId[]]);
 
 function assertRootExists(rootDir: string): void {
   if (!existsSync(rootDir)) {
@@ -41,7 +49,7 @@ function errorResult(err: unknown) {
 export function createStampServer(defaultRoot = process.cwd()): McpServer {
   const server = new McpServer({
     name: 'stamp',
-    version: '0.1.0',
+    version: PKG_VERSION,
   });
 
   server.registerTool(

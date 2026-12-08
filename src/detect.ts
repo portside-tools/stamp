@@ -25,6 +25,22 @@ function detectPackageManager(rootDir: string): 'npm' | 'pnpm' | 'yarn' {
   return 'npm';
 }
 
+function hasExpoAppJson(rootDir: string): boolean {
+  const appJsonPath = path.join(rootDir, 'app.json');
+  if (!existsSync(appJsonPath)) return false;
+  try {
+    const parsed = JSON.parse(readFileSync(appJsonPath, 'utf8')) as unknown;
+    return (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      !Array.isArray(parsed) &&
+      'expo' in parsed
+    );
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Inspects a repository and builds its Stack Profile (traits, package manager, scripts).
  */
@@ -43,15 +59,13 @@ export function detectStackProfile(rootDir = process.cwd()): StackProfile {
     'next' in allDeps ||
     existsSync(path.join(absRoot, 'next.config.ts')) ||
     existsSync(path.join(absRoot, 'next.config.mjs')) ||
-    existsSync(path.join(absRoot, 'next.config.js'))
+    existsSync(path.join(absRoot, 'next.config.js')) ||
+    existsSync(path.join(absRoot, 'next.config.cjs'))
   ) {
     traits.add('next');
   }
 
-  if (
-    'expo' in allDeps ||
-    (existsSync(path.join(absRoot, 'app.json')) && !traits.has('next'))
-  ) {
+  if ('expo' in allDeps || (hasExpoAppJson(absRoot) && !traits.has('next'))) {
     traits.add('expo');
   }
 
