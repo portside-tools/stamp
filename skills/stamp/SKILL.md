@@ -3,20 +3,33 @@ name: stamp
 description: Inspect Repo Health and stamp composable, non-destructive convention modules (anchor, pglite-rls, env-zod, ci-node, supabase-ssr, mcp-tool, envguard, relay) into new or existing repos.
 ---
 
-# stamp Workflow
+# stamp Workflow (CLI-First)
 
-Use `stamp`'s MCP tools when bootstrapping a new repository or retrofitting missing conventions into an existing one.
+Run `stamp` via its CLI to avoid always-on MCP overhead for infrequent bootstrap/retrofit tasks (invoke via `node <workspace>/stamp/dist/index.js` for local clones or `npx -y @saksia/stamp` — on Windows PowerShell 5.1, prefer `node <path>/dist/index.js` or `npx.cmd` to avoid `.ps1` execution-policy errors).
 
-## 1. Diagnose First (`inspect_repo_health` or `inspect_workspace_health`)
+*(If the `stamp` MCP server is explicitly enabled in this session via `--profile full`, you may call `list_modules`, `inspect_repo_health`, `inspect_workspace_health`, or `apply_modules` instead.)*
 
-- Call `inspect_repo_health` to detect a single repository's **Stack Profile** (`next`, `expo`, `supabase`, `prisma`, `typescript`, `mcp`) and see which **Stamp Modules** are already installed vs. recommended.
-- Call `inspect_workspace_health` (or run `stamp doctor --workspace`) to scan all direct child repositories (including monorepo `apps/*` and `packages/*`) and get a single **Repo Health** matrix.
+## 1. Diagnose First
 
-## 2. Preview Before Writing (`apply_modules` with `dryRun: true`)
+- Single repository:
+  ```bash
+  stamp doctor --dir <repo>
+  ```
+- Multi-repo or monorepo workspace (`apps/*`, `packages/*`):
+  ```bash
+  stamp doctor --workspace --dir <workspace>
+  ```
 
-- Call `apply_modules` with `dryRun: true` first to preview which files will be created or skipped and which `package.json` keys are suggested.
+## 2. Preview Before Writing
+
+- Preview created/skipped files and `package.json` suggestions without writing to disk:
+  ```bash
+  stamp add <module...> --dir <repo> --dry-run
+  ```
 
 ## 3. Apply Non-Destructively
 
-- Call `apply_modules` with the approved module IDs (and `applyPkg: true` only when the developer wants missing `scripts`/`dependencies`/`devDependencies` merged into `package.json`).
-- Existing files are skipped by default unless `force: true` is explicitly requested.
+- Apply approved modules (pass `--apply-pkg` only when the developer wants missing `scripts`/`dependencies`/`devDependencies` merged into `package.json`; existing files are skipped unless `--force` is explicitly requested):
+  ```bash
+  stamp add <module...> --dir <repo> [--apply-pkg]
+  ```
