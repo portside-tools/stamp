@@ -1,11 +1,11 @@
-# stamp — Modular, Non-Destructive Stack & Convention Stamper
+# stamp â€” Modular, Non-Destructive Stack & Convention Stamper
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.0-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D20-339933?style=flat&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![MCP SDK](https://img.shields.io/badge/MCP-SDK_1.32-111111?style=flat&logo=modelcontextprotocol&logoColor=white)](https://modelcontextprotocol.io/)
 [![Zod](https://img.shields.io/badge/Zod-4.6-3E67B1?style=flat&logo=zod&logoColor=white)](https://zod.dev/)
 [![Vitest](https://img.shields.io/badge/Vitest-5.1-6E9F18?style=flat&logo=vitest&logoColor=white)](https://vitest.dev/)
-[![GitHub Actions](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?style=flat&logo=githubactions&logoColor=white)](https://github.com/BinongoIsrael/stamp/actions)
+[![GitHub Actions](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?style=flat&logo=githubactions&logoColor=white)](https://github.com/portside-tools/stamp/actions)
 [![Agent-Agnostic](https://img.shields.io/badge/Agents-Antigravity_%7C_Claude_%7C_Cursor-6C47FF?style=flat)](https://modelcontextprotocol.io/)
 
 An agent-agnostic **CLI, MCP server, and Skill bundle** that inspects a repository's **Stack Profile** and stamps composable, non-destructive **Stamp Modules** into new or existing repositories.
@@ -14,7 +14,7 @@ An agent-agnostic **CLI, MCP server, and Skill bundle** that inspects a reposito
 
 ## Why It Exists
 
-Framework CLIs (`create-next-app`, `create-expo-app`, `nest new`) only generate the bare framework—leaving every project to hand-copy Anchor governance, PGlite RLS tests, Zod env validation, GitHub Actions CI, and `@supabase/ssr` helpers. Heavy generators (Yeoman, Plop, Nx) are overkill for solo/small-team polyrepos.
+Framework CLIs (`create-next-app`, `create-expo-app`, `nest new`) only generate the bare frameworkâ€”leaving every project to hand-copy Anchor governance, PGlite RLS tests, Zod env validation, GitHub Actions CI, and `@supabase/ssr` helpers. Heavy generators (Yeoman, Plop, Nx) are overkill for solo/small-team polyrepos.
 
 `stamp` keeps conventions **loose per project type**: run `stamp doctor` to see what fits a repo, preview with `--dry-run`, and stamp only the exact modules you want without clobbering existing files.
 

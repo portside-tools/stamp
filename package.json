@@ -5,7 +5,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/BinongoIsrael/stamp.git"
+    "url": "git+https://github.com/portside-tools/stamp.git"
   },
   "type": "module",
   "main": "./dist/engine.js",
