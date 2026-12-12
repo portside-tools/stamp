@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.1] - 2026-12-12
+
+### Features
+
+- implement v0.3.1 milestone issues (#4-#7) (#9)
+- compact MCP responses and sync anchor, pgcheck, and release workflow templates (#3)
+- add CI Node 20/22 matrix, test typechecking, and ci-node release workflow (#2)
+
+### Bug Fixes
+
+- apply 0.3.x fixes, backfill changelog, and use CHANGELOG.md in release workflow
+
 ## [0.3.0] - 2026-12-08
 
 ### Features
@@ -50,3 +62,5 @@ All notable changes to this project will be documented in this file.
 - **CLI, Stdio MCP Server & Agent Skill (`src/cli.ts`, `src/server.ts`, `src/index.ts`, `skills/stamp/SKILL.md`)**:
   - Added `stamp list`, `stamp doctor`, `stamp add <module...>` (with `--dir`, `--name`, `--dry-run`, `--force`, `--apply-pkg`, `--json`), and `stamp mcp`.
   - Exposed `list_modules`, `inspect_repo_health`, and `apply_modules` over stdio MCP, backed by the `test/stamp.test.ts` Vitest suite and Anchor governance (`GLOSSARY.md`, `.anchor/invariants.md`, `docs/adr/0001-additive-non-destructive-modules.md`).
+
+[0.3.1]: https://github.com/portside-tools/stamp/compare/v0.3.0...v0.3.1
