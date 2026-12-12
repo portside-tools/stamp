@@ -1,6 +1,6 @@
 {
   "name": "@saksia/stamp",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Modular, non-destructive stack and convention stamper CLI, MCP server, and Skill for new and existing repositories.",
   "license": "MIT",
   "repository": {
