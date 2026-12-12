@@ -4,10 +4,6 @@ import { z } from 'zod';
 import {
   ALL_MODULE_IDS,
   applyModules,
-  formatApplyMarkdown,
-  formatHealthMarkdown,
-  formatModulesMarkdown,
-  formatWorkspaceHealthMarkdown,
   inspectRepoHealth,
   inspectWorkspaceHealth,
   listModules,
@@ -63,11 +59,7 @@ export function createStampServer(defaultRoot = process.cwd()): McpServer {
       content: [
         {
           type: 'text',
-          text: JSON.stringify(
-            { modules: listModules(), markdown: formatModulesMarkdown() },
-            null,
-            2,
-          ),
+          text: JSON.stringify({ modules: listModules() }),
         },
       ],
     }),
@@ -95,11 +87,7 @@ export function createStampServer(defaultRoot = process.cwd()): McpServer {
           content: [
             {
               type: 'text',
-              text: JSON.stringify(
-                { ...report, markdown: formatHealthMarkdown(report) },
-                null,
-                2,
-              ),
+              text: JSON.stringify(report),
             },
           ],
         };
@@ -133,11 +121,7 @@ export function createStampServer(defaultRoot = process.cwd()): McpServer {
           content: [
             {
               type: 'text',
-              text: JSON.stringify(
-                { ...report, markdown: formatWorkspaceHealthMarkdown(report) },
-                null,
-                2,
-              ),
+              text: JSON.stringify(report),
             },
           ],
         };
@@ -198,11 +182,7 @@ export function createStampServer(defaultRoot = process.cwd()): McpServer {
           content: [
             {
               type: 'text',
-              text: JSON.stringify(
-                { ...result, markdown: formatApplyMarkdown(result) },
-                null,
-                2,
-              ),
+              text: JSON.stringify(result),
             },
           ],
         };

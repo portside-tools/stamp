@@ -2,6 +2,8 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { parseAddArgs, parseDoctorArgs } from '../src/cli.js';
 import {
   applyModules,
@@ -11,6 +13,7 @@ import {
   inspectWorkspaceHealth,
   listModules,
 } from '../src/engine.js';
+import { createStampServer } from '../src/server.js';
 
 const tempDirs: string[] = [];
 
@@ -411,5 +414,68 @@ describe('v0.3 features: src/ layout, envguard/relay modules, monorepo scan', ()
 
     const report = inspectWorkspaceHealth(ws);
     expect(report.repos.map((r) => r.repoName)).toEqual(['ui', 'web']);
+  });
+
+  it('emits anchor starter format, pgcheck ^0.4.0, and custom-prefix release workflow', () => {
+    const dir = makeTempRepo();
+    writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({
+        name: 'starter-sync',
+        dependencies: { '@supabase/supabase-js': '^2.49.0' },
+      }),
+    );
+
+    const res = applyModules({
+      rootDir: dir,
+      modules: ['anchor', 'pglite-rls', 'ci-node'],
+      applyPkg: true,
+    });
+    expect(res.ok).toBe(true);
+
+    const glossary = readFileSync(path.join(dir, 'GLOSSARY.md'), 'utf8');
+    expect(glossary).toContain('**ExampleTerm**:');
+    expect(glossary).toContain('_Avoid_: SynonymA, SynonymB');
+
+    const invariants = readFileSync(path.join(dir, '.anchor', 'invariants.md'), 'utf8');
+    expect(invariants).toContain('## No console.log in source files');
+
+    const adr = readFileSync(path.join(dir, 'docs', 'adr', '0001-initial-architecture.md'), 'utf8');
+    expect(adr).toMatch(/^---\r?\nstatus: accepted\r?\n---/);
+
+    const pkg = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')) as {
+      devDependencies: Record<string, string>;
+    };
+    expect(pkg.devDependencies['@saksia/pgcheck']).toBe('^0.4.0');
+
+    const releaseYml = readFileSync(path.join(dir, '.github', 'workflows', 'release.yml'), 'utf8');
+    expect(releaseYml).toContain(".replace(/^[^0-9]*/,'')");
+  });
+
+  it('returns minified JSON without markdown across all stamp MCP tools', async () => {
+    const dir = makeTempRepo();
+    writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'mcp-compact-stamp' }));
+
+    const server = createStampServer(dir);
+    const client = new Client({ name: 'test-client', version: '0.1.0' });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    try {
+      for (const call of [
+        { name: 'list_modules', arguments: {} },
+        { name: 'inspect_repo_health', arguments: { rootDir: dir } },
+        { name: 'inspect_workspace_health', arguments: { workspaceDir: dir } },
+        { name: 'apply_modules', arguments: { rootDir: dir, modules: ['anchor'], dryRun: true } },
+      ]) {
+        const res = await client.callTool(call);
+        const text = (res.content as Array<{ type: string; text: string }>)[0]!.text;
+        expect(text).not.toContain('\n');
+        const parsed = JSON.parse(text) as Record<string, unknown>;
+        expect(parsed.markdown).toBeUndefined();
+      }
+    } finally {
+      await Promise.all([client.close(), server.close()]);
+    }
   });
 });
