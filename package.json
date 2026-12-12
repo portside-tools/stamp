@@ -13,7 +13,8 @@
   "exports": {
     ".": {
       "types": "./dist/engine.d.ts",
-      "import": "./dist/engine.js"
+      "import": "./dist/engine.js",
+      "default": "./dist/engine.js"
     }
   },
   "bin": {
@@ -22,7 +23,8 @@
   "files": [
     "dist",
     "skills",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "build": "tsc",
