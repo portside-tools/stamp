@@ -212,6 +212,34 @@ describe('Non-destructive applyModules & Package Merge', () => {
     });
     expect(existsSync(path.join(dir, 'skills', 'sample-tool', 'SKILL.md'))).toBe(true);
   });
+
+  it('detects mcp-tool as installed for src/mcp.ts and single-file src/index.ts layouts', () => {
+    const mcpLayoutDir = makeTempRepo();
+    writeFileSync(
+      path.join(mcpLayoutDir, 'package.json'),
+      JSON.stringify({
+        name: 'mcp-alt',
+        dependencies: { '@modelcontextprotocol/sdk': '^1.32.2' },
+      }),
+    );
+    mkdirSync(path.join(mcpLayoutDir, 'src'), { recursive: true });
+    writeFileSync(path.join(mcpLayoutDir, 'src', 'mcp.ts'), 'export {};\n');
+    const mcpHealth = inspectRepoHealth(mcpLayoutDir);
+    expect(mcpHealth.modules.find((m) => m.id === 'mcp-tool')?.installed).toBe(true);
+
+    const singleFileDir = makeTempRepo();
+    writeFileSync(
+      path.join(singleFileDir, 'package.json'),
+      JSON.stringify({
+        name: 'mcp-single',
+        dependencies: { '@modelcontextprotocol/sdk': '^1.32.2' },
+      }),
+    );
+    mkdirSync(path.join(singleFileDir, 'src'), { recursive: true });
+    writeFileSync(path.join(singleFileDir, 'src', 'index.ts'), 'export {};\n');
+    const singleHealth = inspectRepoHealth(singleFileDir);
+    expect(singleHealth.modules.find((m) => m.id === 'mcp-tool')?.installed).toBe(true);
+  });
 });
 
 describe('Module catalog & CLI arg parsing', () => {

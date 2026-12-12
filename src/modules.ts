@@ -544,10 +544,11 @@ export async function updateSession(request: NextRequest) {
     description: 'Scaffolds a complete TypeScript MCP server, CLI, SKILL.md, CI, and Anchor governance package.',
     appliesTo: (profile) => !profile.hasPackageJson || profile.traits.includes('mcp'),
     isInstalled: (rootDir) => {
-      if (
-        !existsSync(path.join(rootDir, 'src', 'server.ts')) ||
-        !existsSync(path.join(rootDir, 'src', 'index.ts'))
-      ) {
+      const hasEntry =
+        existsSync(path.join(rootDir, 'src', 'server.ts')) ||
+        existsSync(path.join(rootDir, 'src', 'mcp.ts')) ||
+        existsSync(path.join(rootDir, 'src', 'index.ts'));
+      if (!hasEntry) {
         return false;
       }
       const pkgPath = path.join(rootDir, 'package.json');
