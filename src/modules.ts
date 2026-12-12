@@ -76,11 +76,14 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [20, 22]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: \${{ matrix.node-version }}
 ${corepackStep}      - run: ${installCmd}
 ${steps.join('\n')}
 `;
@@ -420,6 +423,10 @@ describe('RLS smoke suite', () => {
           relativePath: '.github/workflows/ci.yml',
           content: renderCiWorkflow(profile),
         },
+        {
+          relativePath: '.github/workflows/release.yml',
+          content: renderReleaseWorkflow(),
+        },
       ],
     }),
   },
@@ -752,30 +759,11 @@ _Avoid_: Helper script, raw wrapper
           },
           {
             relativePath: '.github/workflows/ci.yml',
-            content: `name: CI
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-
-permissions:
-  contents: read
-
-jobs:
-  verify:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run build
-      - run: npm test
-`,
+            content: renderCiWorkflow({
+              ...profile,
+              packageManager: 'npm',
+              scripts: ['typecheck', 'build', 'test'],
+            }),
           },
           {
             relativePath: '.github/workflows/release.yml',
