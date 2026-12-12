@@ -450,6 +450,9 @@ describe('v0.3 features: src/ layout, envguard/relay modules, monorepo scan', ()
 
     const releaseYml = readFileSync(path.join(dir, '.github', 'workflows', 'release.yml'), 'utf8');
     expect(releaseYml).toContain(".replace(/^[^0-9]*/,'')");
+    expect(releaseYml).toContain('git fetch origin main --depth=1 && git merge-base --is-ancestor HEAD origin/main');
+    expect(releaseYml).toContain('echo "Missing NPM_TOKEN" >&2');
+    expect(releaseYml).toContain('exit 1');
   });
 
   it('returns minified JSON without markdown across all stamp MCP tools', async () => {
