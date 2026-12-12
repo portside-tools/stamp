@@ -249,6 +249,28 @@ describe('Hardening regressions', () => {
     expect(ci).toContain('corepack enable');
     expect(ci).toContain('pnpm install --frozen-lockfile');
     expect(ci.indexOf('corepack enable')).toBeLessThan(ci.indexOf('pnpm install --frozen-lockfile'));
+    expect(ci).toContain('node-version: [20, 22]');
+    expect(ci).toContain('node-version: ${{ matrix.node-version }}');
+    expect(existsSync(path.join(dir, '.github', 'workflows', 'release.yml'))).toBe(true);
+  });
+
+  it('scaffolds ci-node release.yml non-destructively when release.yml already exists', () => {
+    const dir = makeTempRepo();
+    writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'node-app', scripts: { test: 'vitest run' } }),
+    );
+    mkdirSync(path.join(dir, '.github', 'workflows'), { recursive: true });
+    writeFileSync(path.join(dir, '.github', 'workflows', 'release.yml'), '# custom release\n');
+
+    const res = applyModules({ rootDir: dir, modules: ['ci-node'] });
+    expect(res.files).toEqual([
+      { relativePath: '.github/workflows/ci.yml', status: 'created' },
+      { relativePath: '.github/workflows/release.yml', status: 'skipped' },
+    ]);
+    expect(readFileSync(path.join(dir, '.github', 'workflows', 'release.yml'), 'utf8')).toBe(
+      '# custom release\n',
+    );
   });
 
   it('wraps cookieStore.set in try/catch inside supabase-ssr server helper', () => {
@@ -333,6 +355,10 @@ describe('Hardening regressions', () => {
     expect(existsSync(path.join(dir, 'GLOSSARY.md'))).toBe(true);
     expect(existsSync(path.join(dir, '.anchor', 'invariants.md'))).toBe(true);
     expect(existsSync(path.join(dir, '.github', 'workflows', 'ci.yml'))).toBe(true);
+    expect(existsSync(path.join(dir, '.github', 'workflows', 'release.yml'))).toBe(true);
+    const ci = readFileSync(path.join(dir, '.github', 'workflows', 'ci.yml'), 'utf8');
+    expect(ci).toContain('node-version: [20, 22]');
+    expect(ci).toContain('node-version: ${{ matrix.node-version }}');
   });
 });
 
