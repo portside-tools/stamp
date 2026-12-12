@@ -225,7 +225,7 @@ describe('Non-destructive applyModules & Package Merge', () => {
     mkdirSync(path.join(mcpLayoutDir, 'src'), { recursive: true });
     writeFileSync(path.join(mcpLayoutDir, 'src', 'mcp.ts'), 'export {};\n');
     const mcpHealth = inspectRepoHealth(mcpLayoutDir);
-    expect(mcpHealth.modules.find((m) => m.id === 'mcp-tool')?.installed).toBe(true);
+    expect(mcpHealth.installed).toContain('mcp-tool');
 
     const singleFileDir = makeTempRepo();
     writeFileSync(
@@ -238,7 +238,7 @@ describe('Non-destructive applyModules & Package Merge', () => {
     mkdirSync(path.join(singleFileDir, 'src'), { recursive: true });
     writeFileSync(path.join(singleFileDir, 'src', 'index.ts'), 'export {};\n');
     const singleHealth = inspectRepoHealth(singleFileDir);
-    expect(singleHealth.modules.find((m) => m.id === 'mcp-tool')?.installed).toBe(true);
+    expect(singleHealth.installed).toContain('mcp-tool');
   });
 });
 
