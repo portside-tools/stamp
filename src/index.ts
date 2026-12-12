@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { readFileSync } from 'node:fs';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { parseAddArgs, parseDoctorArgs } from './cli.js';
 import {
@@ -22,7 +23,19 @@ Usage:
   stamp doctor [--dir <path>] [--workspace] [--json]
                                         Inspect Repo Health (or scan a workspace) and recommend missing modules
   stamp add <module...> [--dir <path>] [--name <slug>] [--dry-run] [--force] [--apply-pkg] [--json]
-                                        Stamp one or more modules into a new or existing repo`;
+                                        Stamp one or more modules into a new or existing repo
+  stamp --version | -v                  Print package version`;
+
+function readPackageVersion(): string {
+  try {
+    const pkg = JSON.parse(
+      readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+    ) as { version?: string };
+    return typeof pkg.version === 'string' && pkg.version.length > 0 ? pkg.version : '0.1.0';
+  } catch {
+    return '0.1.0';
+  }
+}
 
 async function main(): Promise<void> {
   const [, , command, ...args] = process.argv;
@@ -33,7 +46,16 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (command === '--version' || command === '-v') {
+    console.log(readPackageVersion());
+    return;
+  }
+
   if (command === 'list') {
+    if (args.includes('--help') || args.includes('-h')) {
+      console.log(USAGE);
+      return;
+    }
     const json = args.includes('--json');
     console.log(json ? JSON.stringify(listModules(), null, 2) : formatModulesMarkdown());
     return;

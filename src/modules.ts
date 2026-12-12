@@ -86,6 +86,51 @@ ${steps.join('\n')}
 `;
 }
 
+function renderReleaseWorkflow(): string {
+  return `name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          registry-url: 'https://registry.npmjs.org'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: \${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "\${NODE_AUTH_TOKEN:-}" ]; then
+            npm publish --provenance --access public
+          fi
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node -e "const fs=require('node:fs');const ver=(process.env.GITHUB_REF_NAME||'').replace(/^v/,'');if(ver&&fs.existsSync('CHANGELOG.md')){const lines=fs.readFileSync('CHANGELOG.md','utf8').split(/\\r?\\n/);const s=lines.findIndex(l=>l.startsWith('## ['+ver+']'));if(s!==-1){const e=lines.findIndex((l,i)=>i>s&&l.startsWith('## ['));const body=lines.slice(s+1,e===-1?lines.length:e).join('\\n').trim();if(body)fs.writeFileSync('.release-notes.md',body+'\\n');}}"
+          if [ -s .release-notes.md ]; then
+            gh release create "\${GITHUB_REF_NAME}" --notes-file .release-notes.md
+          else
+            gh release create "\${GITHUB_REF_NAME}" --generate-notes
+          fi
+`;
+}
+
 function renderEnvZodModule(profile: StackProfile): {
   envTs: string;
   envExample: string;
@@ -485,9 +530,28 @@ export async function updateSession(request: NextRequest) {
     title: '@saksia/* MCP + CLI + Skill Scaffold',
     description: 'Scaffolds a complete TypeScript MCP server, CLI, SKILL.md, CI, and Anchor governance package.',
     appliesTo: (profile) => !profile.hasPackageJson || profile.traits.includes('mcp'),
-    isInstalled: (rootDir) =>
-      existsSync(path.join(rootDir, 'src', 'server.ts')) &&
-      existsSync(path.join(rootDir, 'src', 'index.ts')),
+    isInstalled: (rootDir) => {
+      if (
+        !existsSync(path.join(rootDir, 'src', 'server.ts')) ||
+        !existsSync(path.join(rootDir, 'src', 'index.ts'))
+      ) {
+        return false;
+      }
+      const pkgPath = path.join(rootDir, 'package.json');
+      if (!existsSync(pkgPath)) return false;
+      try {
+        const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
+          dependencies?: Record<string, unknown>;
+          devDependencies?: Record<string, unknown>;
+        };
+        return Boolean(
+          pkg.dependencies?.['@modelcontextprotocol/sdk'] ||
+            pkg.devDependencies?.['@modelcontextprotocol/sdk'],
+        );
+      } catch {
+        return false;
+      }
+    },
     render: (profile, options) => {
       const slug = sanitizeSlug(options.name ?? profile.repoName);
       const pascal = slug
@@ -712,6 +776,10 @@ jobs:
       - run: npm run build
       - run: npm test
 `,
+          },
+          {
+            relativePath: '.github/workflows/release.yml',
+            content: renderReleaseWorkflow(),
           },
         ],
         notes: [

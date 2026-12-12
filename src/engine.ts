@@ -112,11 +112,33 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function sleepSync(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function isRetryableWindowsRenameError(err: unknown): boolean {
+  if (process.platform !== 'win32' || typeof err !== 'object' || err === null) return false;
+  const code = (err as { code?: string }).code;
+  return code === 'EPERM' || code === 'EACCES';
+}
+
 function writeFileAtomic(targetPath: string, content: string): void {
   const tmpPath = `${targetPath}.stamp.tmp.${process.pid}.${randomBytes(6).toString('hex')}`;
   try {
     writeFileSync(tmpPath, content, 'utf8');
-    renameSync(tmpPath, targetPath);
+    const maxAttempts = 4;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        renameSync(tmpPath, targetPath);
+        return;
+      } catch (err) {
+        if (attempt < maxAttempts && isRetryableWindowsRenameError(err)) {
+          sleepSync(attempt * 20);
+          continue;
+        }
+        throw err;
+      }
+    }
   } catch (err) {
     if (existsSync(tmpPath)) {
       try {
@@ -224,12 +246,18 @@ function handlePackageMerge(
     return empty;
   }
 
+  let rawText: string;
   let pkgRaw: unknown;
   try {
-    pkgRaw = JSON.parse(readFileSync(pkgPath, 'utf8'));
+    rawText = readFileSync(pkgPath, 'utf8');
+    pkgRaw = JSON.parse(rawText);
   } catch {
     return empty;
   }
+
+  const eol = rawText.includes('\r\n') ? '\r\n' : '\n';
+  const indentMatch = rawText.match(/^[ \t]+(?=")/m);
+  const indent = indentMatch ? indentMatch[0] : 2;
 
   if (!isPlainObject(pkgRaw)) {
     return empty;
@@ -276,7 +304,11 @@ function handlePackageMerge(
     if (addedScripts.length > 0) pkg.scripts = existingScripts;
     if (addedDependencies.length > 0) pkg.dependencies = existingDeps;
     if (addedDevDependencies.length > 0) pkg.devDependencies = existingDevDeps;
-    writeFileAtomic(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
+    let serialized = `${JSON.stringify(pkg, null, indent)}\n`;
+    if (eol === '\r\n') {
+      serialized = serialized.replace(/\n/g, '\r\n');
+    }
+    writeFileAtomic(pkgPath, serialized);
   }
 
   return {
