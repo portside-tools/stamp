@@ -589,7 +589,7 @@ export async function updateSession(request: NextRequest) {
                   build: 'tsc',
                   dev: 'tsc --watch',
                   test: 'vitest run',
-                  typecheck: 'tsc --noEmit',
+                  typecheck: 'tsc -p tsconfig.typecheck.json --noEmit',
                   prepublishOnly: 'npm run typecheck && npm run build && npm test',
                 },
                 engines: { node: '>=20.0.0' },
@@ -623,6 +623,18 @@ export async function updateSession(request: NextRequest) {
     "types": ["node"]
   },
   "include": ["src/**/*"]
+}
+`,
+          },
+          {
+            relativePath: 'tsconfig.typecheck.json',
+            content: `{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "."
+  },
+  "include": ["src", "test"]
 }
 `,
           },

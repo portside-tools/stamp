@@ -196,9 +196,20 @@ describe('Non-destructive applyModules & Package Merge', () => {
     const pkg = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')) as {
       name: string;
       bin: Record<string, string>;
+      scripts: Record<string, string>;
     };
     expect(pkg.name).toBe('@saksia/sample-tool');
     expect(pkg.bin['sample-tool']).toBe('./dist/index.js');
+    expect(pkg.scripts.typecheck).toBe('tsc -p tsconfig.typecheck.json --noEmit');
+    expect(existsSync(path.join(dir, 'tsconfig.typecheck.json'))).toBe(true);
+    const tcTypecheck = JSON.parse(
+      readFileSync(path.join(dir, 'tsconfig.typecheck.json'), 'utf8'),
+    ) as { extends: string; compilerOptions: { noEmit: boolean; rootDir: string }; include: string[] };
+    expect(tcTypecheck).toEqual({
+      extends: './tsconfig.json',
+      compilerOptions: { noEmit: true, rootDir: '.' },
+      include: ['src', 'test'],
+    });
     expect(existsSync(path.join(dir, 'skills', 'sample-tool', 'SKILL.md'))).toBe(true);
   });
 });
