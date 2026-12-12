@@ -125,7 +125,7 @@ jobs:
         env:
           GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
         run: |
-          node -e "const fs=require('node:fs');const ver=(process.env.GITHUB_REF_NAME||'').replace(/^v/,'');if(ver&&fs.existsSync('CHANGELOG.md')){const lines=fs.readFileSync('CHANGELOG.md','utf8').split(/\\r?\\n/);const s=lines.findIndex(l=>l.startsWith('## ['+ver+']'));if(s!==-1){const e=lines.findIndex((l,i)=>i>s&&l.startsWith('## ['));const body=lines.slice(s+1,e===-1?lines.length:e).join('\\n').trim();if(body)fs.writeFileSync('.release-notes.md',body+'\\n');}}"
+          node -e "const fs=require('node:fs');const ver=(process.env.GITHUB_REF_NAME||'').replace(/^[^0-9]*/,'');if(ver&&fs.existsSync('CHANGELOG.md')){const lines=fs.readFileSync('CHANGELOG.md','utf8').split(/\\r?\\n/);const s=lines.findIndex(l=>l.startsWith('## ['+ver+']'));if(s!==-1){const e=lines.findIndex((l,i)=>i>s&&l.startsWith('## ['));const body=lines.slice(s+1,e===-1?lines.length:e).join('\\n').trim();if(body)fs.writeFileSync('.release-notes.md',body+'\\n');}}"
           if [ -s .release-notes.md ]; then
             gh release create "\${GITHUB_REF_NAME}" --notes-file .release-notes.md
           else
@@ -270,32 +270,34 @@ export const STAMP_MODULES: Record<ModuleId, StampModuleSpec> = {
       files: [
         {
           relativePath: 'GLOSSARY.md',
-          content: `# ${profile.repoName}
+          content: `# Project Glossary
 
-Canonical domain terms and synonyms to avoid in **${profile.repoName}**.
+Canonical domain terms for this repository.
 
 ## Language
 
-**DomainEntity**:
-Replace with your primary domain noun and definition.
-_Avoid_: Record, Item
+**ExampleTerm**:
+Replace this with your first domain term.
+_Avoid_: SynonymA, SynonymB
 `,
         },
         {
           relativePath: '.anchor/invariants.md',
           content: `# Invariants
 
-## Keep production code free of debug console.log
+## No console.log in source files
 - **paths**: \`src/**/*.ts\`
 - **forbid**: \`/console\\.log\\(/\`
-- **reason**: Use structured logging or explicit CLI entrypoints instead of stray console.log calls.
+- **reason**: Use a structured logger or explicit stderr output instead of console.log.
 `,
         },
         {
           relativePath: 'docs/adr/0001-initial-architecture.md',
-          content: `# Initial Architecture for ${profile.repoName}
+          content: `---
+status: accepted
+---
 
-- **Status**: accepted
+# Initial Architecture for ${profile.repoName}
 
 Record key hard-to-reverse architectural choices here so AI coding sessions stay aligned across tasks.
 `,
@@ -376,7 +378,7 @@ describe('RLS smoke suite', () => {
       pkg: {
         scripts: { test: 'vitest run' },
         devDependencies: {
-          '@saksia/pgcheck': '^0.1.0',
+          '@saksia/pgcheck': '^0.4.0',
           vitest: '^5.1.2',
         },
       },
