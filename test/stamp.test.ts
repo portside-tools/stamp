@@ -196,10 +196,49 @@ describe('Non-destructive applyModules & Package Merge', () => {
     const pkg = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')) as {
       name: string;
       bin: Record<string, string>;
+      scripts: Record<string, string>;
     };
     expect(pkg.name).toBe('@saksia/sample-tool');
     expect(pkg.bin['sample-tool']).toBe('./dist/index.js');
+    expect(pkg.scripts.typecheck).toBe('tsc -p tsconfig.typecheck.json --noEmit');
+    expect(existsSync(path.join(dir, 'tsconfig.typecheck.json'))).toBe(true);
+    const tcTypecheck = JSON.parse(
+      readFileSync(path.join(dir, 'tsconfig.typecheck.json'), 'utf8'),
+    ) as { extends: string; compilerOptions: { noEmit: boolean; rootDir: string }; include: string[] };
+    expect(tcTypecheck).toEqual({
+      extends: './tsconfig.json',
+      compilerOptions: { noEmit: true, rootDir: '.' },
+      include: ['src', 'test'],
+    });
     expect(existsSync(path.join(dir, 'skills', 'sample-tool', 'SKILL.md'))).toBe(true);
+  });
+
+  it('detects mcp-tool as installed for src/mcp.ts and single-file src/index.ts layouts', () => {
+    const mcpLayoutDir = makeTempRepo();
+    writeFileSync(
+      path.join(mcpLayoutDir, 'package.json'),
+      JSON.stringify({
+        name: 'mcp-alt',
+        dependencies: { '@modelcontextprotocol/sdk': '^1.32.2' },
+      }),
+    );
+    mkdirSync(path.join(mcpLayoutDir, 'src'), { recursive: true });
+    writeFileSync(path.join(mcpLayoutDir, 'src', 'mcp.ts'), 'export {};\n');
+    const mcpHealth = inspectRepoHealth(mcpLayoutDir);
+    expect(mcpHealth.installed).toContain('mcp-tool');
+
+    const singleFileDir = makeTempRepo();
+    writeFileSync(
+      path.join(singleFileDir, 'package.json'),
+      JSON.stringify({
+        name: 'mcp-single',
+        dependencies: { '@modelcontextprotocol/sdk': '^1.32.2' },
+      }),
+    );
+    mkdirSync(path.join(singleFileDir, 'src'), { recursive: true });
+    writeFileSync(path.join(singleFileDir, 'src', 'index.ts'), 'export {};\n');
+    const singleHealth = inspectRepoHealth(singleFileDir);
+    expect(singleHealth.installed).toContain('mcp-tool');
   });
 });
 
@@ -450,6 +489,9 @@ describe('v0.3 features: src/ layout, envguard/relay modules, monorepo scan', ()
 
     const releaseYml = readFileSync(path.join(dir, '.github', 'workflows', 'release.yml'), 'utf8');
     expect(releaseYml).toContain(".replace(/^[^0-9]*/,'')");
+    expect(releaseYml).toContain('git fetch origin main --depth=1 && git merge-base --is-ancestor HEAD origin/main');
+    expect(releaseYml).toContain('echo "Missing NPM_TOKEN" >&2');
+    expect(releaseYml).toContain('exit 1');
   });
 
   it('returns minified JSON without markdown across all stamp MCP tools', async () => {

@@ -114,13 +114,17 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
+      - name: Verify tag is on origin/main
+        run: git fetch origin main --depth=1 && git merge-base --is-ancestor HEAD origin/main
       - name: Publish to npm
         env:
           NODE_AUTH_TOKEN: \${{ secrets.NPM_TOKEN }}
         run: |
-          if [ -n "\${NODE_AUTH_TOKEN:-}" ]; then
-            npm publish --provenance --access public
+          if [ -z "\${NODE_AUTH_TOKEN:-}" ]; then
+            echo "Missing NPM_TOKEN" >&2
+            exit 1
           fi
+          npm publish --provenance --access public
       - name: Create GitHub Release
         env:
           GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
@@ -540,10 +544,11 @@ export async function updateSession(request: NextRequest) {
     description: 'Scaffolds a complete TypeScript MCP server, CLI, SKILL.md, CI, and Anchor governance package.',
     appliesTo: (profile) => !profile.hasPackageJson || profile.traits.includes('mcp'),
     isInstalled: (rootDir) => {
-      if (
-        !existsSync(path.join(rootDir, 'src', 'server.ts')) ||
-        !existsSync(path.join(rootDir, 'src', 'index.ts'))
-      ) {
+      const hasEntry =
+        existsSync(path.join(rootDir, 'src', 'server.ts')) ||
+        existsSync(path.join(rootDir, 'src', 'mcp.ts')) ||
+        existsSync(path.join(rootDir, 'src', 'index.ts'));
+      if (!hasEntry) {
         return false;
       }
       const pkgPath = path.join(rootDir, 'package.json');
@@ -585,7 +590,7 @@ export async function updateSession(request: NextRequest) {
                   build: 'tsc',
                   dev: 'tsc --watch',
                   test: 'vitest run',
-                  typecheck: 'tsc --noEmit',
+                  typecheck: 'tsc -p tsconfig.typecheck.json --noEmit',
                   prepublishOnly: 'npm run typecheck && npm run build && npm test',
                 },
                 engines: { node: '>=20.0.0' },
@@ -619,6 +624,18 @@ export async function updateSession(request: NextRequest) {
     "types": ["node"]
   },
   "include": ["src/**/*"]
+}
+`,
+          },
+          {
+            relativePath: 'tsconfig.typecheck.json',
+            content: `{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "."
+  },
+  "include": ["src", "test"]
 }
 `,
           },
